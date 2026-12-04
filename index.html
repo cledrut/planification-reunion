@@ -189,6 +189,12 @@ footer{text-align:center;color:var(--title);font-size:12px;padding:32px 0 24px}
 .linkbox input{flex:1;font-size:14px}
 .banner{margin-top:16px;background:var(--oc);border:1px solid var(--orange);border-radius:8px;padding:12px 16px;color:var(--ink)}
 .banner.closed{background:var(--soft);border-color:var(--bd)}
+.tip{position:fixed;z-index:50;width:max-content;max-width:300px;background:var(--card);color:var(--txt);border:1px solid var(--bd);border-top:4px solid var(--bleu);border-radius:8px;box-shadow:0 8px 24px rgb(27 42 74 / .2);padding:10px 12px;font-size:13px;pointer-events:none;text-align:left}
+.tip .th{font-weight:700;color:var(--ink);text-transform:capitalize;margin-bottom:4px}
+.tip .tl{font-weight:600;color:var(--sec);font-size:12px;margin-top:6px}
+.tip ul{list-style:none;margin:2px 0 0;padding:0}
+.tip li{display:flex;gap:6px;align-items:baseline;padding:2px 0;white-space:nowrap}
+.tip li small{color:var(--sec)}
 .pick button:disabled{opacity:.45;cursor:default}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -257,7 +263,7 @@ pid=null;view=isAdmin?'admin':h==='admin'?'login':'home';render();if(view==='adm
 window.addEventListener('hashchange',route);
 const go=h=>{location.hash=h};
 
-function render(){cfg=pid?polls[pid]||null:null;for(const v of['admin','home','login','poll'])$('#v-'+v).hidden=view!==v;renderHead();
+function render(){hideTip();cfg=pid?polls[pid]||null:null;for(const v of['admin','home','login','poll'])$('#v-'+v).hidden=view!==v;renderHead();
 if(view==='admin')renderAdmin();else if(view==='home')renderHome();else if(view==='login')renderLogin();else renderPoll()}
 
 function renderHead(){let t=DEF_TITLE,d,meta='';
@@ -363,6 +369,17 @@ function renderDetail(){const el=$('#detail');if(!el)return;const{r,a}=statsOf(c
 const list=(ids,col,empty)=>ids.length?`<ul>${ids.map(u=>`<li><span class="dot" style="background:${col}"></span><span>${whoIn(a,u)} <small>${esc(a[u].enseigne)}</small></span></li>`).join('')}</ul>`:`<p class="hint">${empty}</p>`;
 el.innerHTML=`<h3>${esc(fmt(c.d,LONG))}</h3><p class="hint" style="margin-top:2px">${label(c.m)}</p><b>Disponibles (${c.y.length})</b>${list(c.y,'var(--vert)','Personne')}<b>Indisponibles (${c.n.length})</b>${list(c.n,'var(--rouge)','Personne')}
 ${isAdmin?(cfg.chosen===sel?'<button class="btn ghost" id="unchoose" style="width:100%">Annuler le créneau retenu</button>':'<button class="btn" id="choose" style="width:100%">Retenir ce créneau</button>'):''}`}
+const tip=document.createElement('div');tip.className='tip';tip.hidden=true;tip.setAttribute('role','tooltip');document.body.appendChild(tip);
+function showTip(cell){if(!cfg)return;const st=statsOf(cfg,pid),c=st.r[cell.dataset.c];if(!c)return;
+const li=(ids,col)=>ids.map(u=>`<li><span class="dot" style="background:${col}"></span><span>${whoIn(st.a,u)} <small>${esc(st.a[u].enseigne)}</small></span></li>`).join('');
+tip.innerHTML=`<div class="th">${esc(fmt(c.d,LONG))} · ${label(c.m)}</div>${c.y.length?`<div class="tl">Disponibles (${c.y.length})</div><ul>${li(c.y,'var(--vert)')}</ul>`:'<div class="tl">Personne de disponible</div>'}${c.n.length?`<div class="tl">Indisponibles (${c.n.length})</div><ul>${li(c.n,'var(--rouge)')}</ul>`:''}${c.x.length?`<div class="tl">Sans réponse : ${c.x.length}</div>`:''}`;
+tip.hidden=false;const r=cell.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;let x=r.left+r.width/2-tw/2;x=Math.max(8,Math.min(x,innerWidth-tw-8));let y=r.top-th-8;if(y<8)y=r.bottom+8;tip.style.left=x+'px';tip.style.top=y+'px'}
+const hideTip=()=>{tip.hidden=true};
+$('#p-cal').addEventListener('mouseover',e=>{const c=e.target.closest('.cell');if(c)showTip(c)});
+$('#p-cal').addEventListener('mouseout',e=>{const c=e.target.closest('.cell');if(c&&!c.contains(e.relatedTarget))hideTip()});
+$('#p-cal').addEventListener('focusin',e=>{const c=e.target.closest('.cell');if(c)showTip(c)});
+$('#p-cal').addEventListener('focusout',hideTip);
+window.addEventListener('scroll',hideTip,true);
 $('#p-cal').addEventListener('click',async e=>{if(e.target.id==='choose'||e.target.id==='unchoose'){await sb.from('polls').update({chosen:e.target.id==='choose'?sel:null,updated_at:new Date().toISOString()}).eq('id',pid);loadPoll(pid);return}
 const b=e.target.closest('[data-c]');if(!b)return;sel=b.dataset.c;for(const x of document.querySelectorAll('.cell'))x.setAttribute('aria-pressed',x.dataset.c===sel);renderDetail()});
 
