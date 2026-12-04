@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outil de planification de réunion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap">
+<style>
+/* VOICE: charte SRS, sobre et professionnelle, phrases courtes.
+   IDEA: la grille d'un agenda partagé de réunion de synergie.
+   PICTURE: le calendrier lui-même, boutons vert / rouge par créneau.
+   COLOUR and TYPE: bleu #1B478F dominant, orange #FFCA90 en accent, fonds clairs SRS ; Montserrat.
+   LAYOUT: bandeau SRS, espace admin (liste des sondages) puis vue sondage à onglets, cartes blanches sur fond-slide. */
+:root{color-scheme:light dark;
+--bleu:#1B478F;--orange:#FFCA90;--vert:#4CAF50;--rouge:#D64545;
+--bg:light-dark(#F4F6FA,#0D1424);--card:light-dark(#FFFFFF,#151F36);--soft:light-dark(#EEF2F8,#1C2A47);
+--oc:light-dark(#FEF4E8,#2A2418);--ink:light-dark(#1B2A4A,#E8EDF7);--txt:light-dark(#222222,#D7DEEC);
+--sec:light-dark(#6B7A99,#9AA8C4);--bd:light-dark(#DDE3EE,#2A3A5C);--title:light-dark(#1B478F,#9DB8EA)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--txt);font:400 16px/1.5 Montserrat,Arial,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;color:var(--ink);text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:#123a7a url(bandeau.jpg) center/cover no-repeat;height:clamp(120px,15vw,200px)}
+.titlebar{background:var(--bleu);color:#fff}
+.titlebar .wrap{padding-block:16px}
+.titlebar h1{color:#fff;font-size:clamp(22px,3vw,30px);font-weight:700;line-height:1.15}
+.intro{border-left:4px solid var(--orange);background:var(--card);margin:24px 0 0;padding:14px 18px}
+.intro p{margin:0;font-weight:300}
+.intro .meta{margin-top:6px;font-size:13px;color:var(--sec);font-weight:500}
+</style>
+<header>
+  <div class="band" role="img" aria-label="SRS — Collaborative Platform, Synergies Run &amp; Share"></div>
+  <div class="titlebar"><div class="wrap"><h1 id="ttl">Outil de planification de réunion</h1></div></div>
+</header>
+<div class="wrap"><div class="intro"><p id="desc">Indiquez vos disponibilités sur les créneaux proposés. L'organisateur choisira ensuite le créneau qui convient au plus grand nombre.</p><div class="meta" id="meta"></div></div></div>
+
+<style>
+.tabs{display:flex;gap:4px;margin:24px 0 0;border-bottom:1px solid var(--bd);overflow-x:auto}
+.tabs button{flex:none;border:0;background:none;padding:12px 16px;min-height:44px;font-weight:600;color:var(--sec);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--title);border-bottom-color:var(--orange)}
+.tabs button:focus-visible,.btn:focus-visible,.pick button:focus-visible,.cell:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:20px;margin-top:20px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 14px}
+.num{font-size:30px;font-weight:800;color:var(--bleu);line-height:1;background:var(--orange);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:20px}
+.step h2{font-size:20px;font-weight:700;align-self:center}
+.step .body{grid-column:1/-1;margin-top:14px}
+.hint{color:var(--sec);font-size:14px;margin:0 0 12px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:700px){.fields{grid-template-columns:minmax(0,1fr)}}
+label.f{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+input[type=text],input[type=date],select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card);font-size:16px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--bleu);outline-offset:0;border-color:var(--bleu)}
+input.err{border-color:var(--rouge);background:light-dark(#F9E3E3,#3A1E22)}
+.btn{min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid var(--bleu);background:var(--bleu);color:#fff;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--title);border-color:var(--bd)}
+.btn:disabled{opacity:.5;cursor:default}
+.empty{padding:28px;text-align:center;color:var(--sec)}
+</style>
+<main class="wrap">
+  <div id="note" class="card" hidden></div>
+  <div id="v-admin" hidden></div>
+  <div id="v-home" hidden></div>
+  <div id="v-login" hidden></div>
+  <div id="v-poll" hidden>
+    <div class="crumb" id="crumb"></div>
+    <div id="chosen"></div>
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+    <section id="p-saisie">
+      <div class="card step">
+        <div class="num">1</div><h2>Identifiez-vous :</h2>
+        <div class="body">
+          <div class="fields">
+            <label class="f">Nom<input type="text" id="f-nom" autocomplete="family-name" maxlength="60"></label>
+            <label class="f">Prénom<input type="text" id="f-prenom" autocomplete="given-name" maxlength="60"></label>
+            <label class="f">Enseigne<input type="text" id="f-enseigne" autocomplete="organization" maxlength="80"></label>
+          </div>
+        </div>
+      </div>
+      <div class="card step">
+        <div class="num">2</div><h2>Cochez vos créneaux :</h2>
+        <div class="body">
+          <p class="hint">Bouton <b style="color:var(--vert)">vert</b> = disponible, bouton <b style="color:var(--rouge)">rouge</b> = indisponible. Un second clic efface le choix.</p>
+          <div id="grid-saisie"></div>
+        </div>
+      </div>
+      <div class="savebar" id="savebar"><span class="count" id="count"></span><span class="st" id="st">Chargement…</span><button class="btn" id="save">Enregistrer mes disponibilités</button></div>
+    </section>
+    <section id="p-cal" hidden></section>
+    <section id="p-part" hidden></section>
+    <section id="p-param" hidden></section>
+  </div>
+</main>
+
+
+
+<style>
+.scroll{overflow-x:auto}
+table.cal{border-collapse:separate;border-spacing:0;width:100%;min-width:max-content}
+.cal th,.cal td{border-bottom:1px solid var(--bd);padding:6px 8px;text-align:center;white-space:nowrap}
+.cal thead th{background:var(--bleu);color:#fff;font-weight:600;font-size:14px;padding:10px 8px;vertical-align:top}
+.cal thead th:first-child{border-top-left-radius:8px}.cal thead th:last-child{border-top-right-radius:8px}
+.cal thead .day{text-transform:capitalize;display:block}
+.cal thead .all{display:flex;gap:4px;justify-content:center;margin-top:6px}
+.cal thead .all button{border:1px solid rgb(255 255 255 / .5);background:transparent;color:#fff;border-radius:999px;font-size:12px;padding:2px 8px;cursor:pointer;min-height:28px}
+.cal tbody th{position:sticky;left:0;background:var(--card);color:var(--ink);font-weight:600;font-size:14px;text-align:left;z-index:1}
+.cal tbody tr:nth-child(even) td,.cal tbody tr:nth-child(even) th{background:var(--soft)}
+.pick{display:inline-flex;gap:8px}
+.pick button{width:36px;height:36px;border-radius:50%;border:2px solid;background:transparent;cursor:pointer;font-weight:800;font-size:15px;display:grid;place-items:center;transition:transform .12s}
+.pick .y{border-color:var(--vert);color:var(--vert)}.pick .n{border-color:var(--rouge);color:var(--rouge)}
+.pick .y[aria-pressed=true]{background:var(--vert);color:#fff;transform:scale(1.08)}
+.pick .n[aria-pressed=true]{background:var(--rouge);color:#fff;transform:scale(1.08)}
+.savebar{position:sticky;bottom:0;z-index:5;margin-top:20px;background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--orange);border-radius:8px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 -4px 16px rgb(27 42 74 / .08)}
+.savebar .st{font-size:14px;color:var(--sec);font-weight:500}
+.savebar .st.ok{color:light-dark(#2E7D32,#7BD17F)}.savebar .st.ko{color:var(--rouge)}
+.count{font-size:14px;color:var(--ink);font-weight:600}
+@media(max-width:600px){.savebar{padding:8px 12px;gap:4px 10px}.savebar .count,.savebar .st{font-size:12px}.savebar .btn{width:100%}}
+</style>
+
+
+<style>
+.best{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:20px}
+.best .b{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--orange);border-radius:8px;padding:14px 16px}
+.best .b .r{font-size:12px;font-weight:600;color:var(--sec)}
+.best .b .w{font-weight:700;color:var(--ink);margin-top:2px;text-transform:capitalize}
+.best .b .s{font-size:14px;margin-top:4px}
+.calwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+@media(max-width:900px){.calwrap{grid-template-columns:minmax(0,1fr)}}
+.cell{width:100%;min-width:84px;min-height:44px;border:1px solid transparent;border-radius:6px;cursor:pointer;font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px;background:var(--soft)}
+.cell .x{font-size:11px;font-weight:600;color:var(--rouge)}
+.cell[aria-pressed=true]{border:2px solid var(--bleu);box-shadow:0 0 0 2px var(--orange)}
+.cell.top{outline:2px dashed var(--bleu);outline-offset:-4px}
+.detail h3{font-size:16px;text-transform:capitalize}
+.detail ul{list-style:none;padding:0;margin:8px 0 14px}
+.detail li{padding:5px 0;border-bottom:1px solid var(--bd);font-size:14px;display:flex;gap:8px;align-items:baseline}
+.detail li small{color:var(--sec)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--sec);margin-top:12px;align-items:center}
+.legend i{display:inline-block;width:40px;height:12px;border-radius:3px;background:linear-gradient(90deg,var(--soft),var(--vert));vertical-align:middle;margin-right:6px}
+table.lst{width:100%;border-collapse:collapse}
+.lst th{background:var(--bleu);color:#fff;text-align:left;padding:10px;font-size:14px}
+.lst td{padding:10px;border-bottom:1px solid var(--bd);font-size:15px}
+.lst tr:nth-child(even) td{background:var(--soft)}
+.lst td.n{text-align:right;white-space:nowrap}
+.del{border:1px solid var(--bd);background:transparent;border-radius:6px;padding:4px 10px;cursor:pointer;color:var(--rouge);min-height:36px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--oc);border:1px solid var(--orange);border-radius:999px;padding:4px 6px 4px 12px;font-size:14px;font-weight:500;text-transform:capitalize;color:var(--ink)}
+.chip button{border:0;background:transparent;cursor:pointer;width:28px;height:28px;border-radius:50%;font-size:16px;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden}
+.seg label{padding:10px 18px;cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.seg input{position:absolute;opacity:0}
+.seg label:has(input:checked){background:var(--bleu);color:#fff}
+.warn{background:light-dark(#F9E3E3,#3A1E22);border-radius:8px;padding:10px 14px;font-size:14px;margin-top:12px}
+footer{text-align:center;color:var(--title);font-size:12px;padding:32px 0 24px}
+@media(max-width:600px){table.lst{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--bd)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td.n{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--sec)}.stack td:empty{display:none}}
+</style>
+<footer>Confidentiel&nbsp;&nbsp;|&nbsp;&nbsp;2026&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#admin" style="color:inherit">Accès organisateur</a></footer>
+
+<style>
+.adm-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:24px}
+.adm-head h2{font-size:22px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--orange);border-radius:8px;padding:14px 16px}
+.kpi b{display:block;font-size:30px;font-weight:800;color:var(--title);line-height:1.1}
+.kpi span{font-size:13px;color:var(--sec);font-weight:500}
+@media(max-width:600px){.kpis{grid-template-columns:minmax(0,1fr)}}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.on{background:light-dark(#E3F3E4,#1E3A22);color:light-dark(#2E7D32,#8FD893)}
+.pill.off{background:var(--soft);color:var(--sec)}
+.pill.ok{background:var(--oc);color:var(--ink);border:1px solid var(--orange)}
+.lst td .t{font-weight:700;color:var(--ink)}
+.lst td small{display:block;color:var(--sec);font-size:12px}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts button{border:1px solid var(--bd);background:var(--card);border-radius:6px;padding:6px 10px;cursor:pointer;font-size:13px;font-weight:600;color:var(--title);min-height:36px}
+.acts button.dz{color:var(--rouge)}
+.crumb{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.crumb button{border:0;background:none;color:var(--title);font-weight:600;cursor:pointer;padding:8px 0;min-height:44px}
+.linkbox{display:flex;gap:8px;margin-top:8px}
+.linkbox input{flex:1;font-size:14px}
+.banner{margin-top:16px;background:var(--oc);border:1px solid var(--orange);border-radius:8px;padding:12px 16px;color:var(--ink)}
+.banner.closed{background:var(--soft);border-color:var(--bd)}
+.pick button:disabled{opacity:.45;cursor:default}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script>
+{
+/* ====== CONFIGURATION : collez ici les 2 valeurs de Supabase (Project Settings > API) ====== */
+const SUPABASE_URL='https://wnulcytlyajzglbphccn.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_KohCGi78uZ9YFkI-Ur8uFA_vkPWElBv';
+/* ========================================================================================== */
+const DEF_TITLE='Outil de planification de réunion';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const configured=!SUPABASE_URL.includes('VOTRE-')&&!SUPABASE_ANON_KEY.includes('VOTRE-');
+let sb=null;
+try{if(configured&&window.supabase)sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true}})}catch(e){}
+let isAdmin=false,authReady=false,adminEmail='',polls={},allResp={},adminLoaded=false,pollLoaded={},view='home',pid=null,cfg=null,tab='saisie',nextTab=null,sel=null,dirty=false,loadedFor=null,draft=null,pendingDel=null,pendingPollDel=null,adminForm=null,loginMsg='';
+const mine={nom:'',prenom:'',enseigne:'',slots:{}};
+let myRefs={};try{myRefs=JSON.parse(localStorage.getItem('srs-mes-reponses')||'{}')||{}}catch(e){}
+const saveRefs=()=>{try{localStorage.setItem('srs-mes-reponses',JSON.stringify(myRefs))}catch(e){}};
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const toMin=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+(m||0)};
+const key=(d,m)=>d+'_'+hm(m);
+const fmt=(s,o)=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('fr-FR',o||{weekday:'short',day:'numeric',month:'short'})};
+const LONG={weekday:'long',day:'numeric',month:'long'};
+const durOf=c=>c&&c.duration===30?30:60;
+const dur=()=>durOf(cfg);
+function slotsOf(c){if(!c)return[];const o=[],d=durOf(c),e=toMin(c.end);for(let t=toMin(c.start);t+d<=e;t+=d)o.push(t);return o}
+const slots=()=>slotsOf(cfg);
+const datesOf=c=>c&&Array.isArray(c.dates)?[...c.dates].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort():[];
+const dates=()=>datesOf(cfg);
+const labelOf=(c,m)=>hm(m)+' – '+hm(m+durOf(c));
+const label=m=>labelOf(cfg,m);
+const isOpen=c=>!c||c.status!=='clos';
+const linkOf=id=>location.origin+location.pathname+'#s-'+id;
+const stamp=iso=>iso?new Date(iso).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const keyLabel=(c,k)=>{const[d,t]=k.split('_');return fmt(d,LONG)+' · '+labelOf(c,toMin(t))};
+function note(html){const n=$('#note');n.hidden=!html;n.innerHTML=html||''}
+const fromRow=r=>({title:r.title,description:r.description||'',duration:r.duration,start:r.start_time,end:r.end_time,dates:r.dates||[],status:r.status,chosen:r.chosen||null,createdAt:r.created_at});
+const fromResp=x=>({nom:x.nom,prenom:x.prenom,enseigne:x.enseigne,slots:x.slots||{},updatedAt:x.updated_at});
+
+/* ---------- chargement des données ---------- */
+async function loadAdmin(){if(!sb||!isAdmin)return;
+const[p,r]=await Promise.all([sb.from('polls').select('*').order('created_at',{ascending:false}),sb.from('responses').select('id,poll_id,nom,prenom,enseigne,slots,updated_at')]);
+if(p.error){note('Impossible de charger les sondages : '+esc(p.error.message));return}
+const np={};for(const row of p.data)np[row.id]=fromRow(row);polls=np;
+const nr={};for(const x of r.data||[])(nr[x.poll_id]=nr[x.poll_id]||{})[x.id]=fromResp(x);allResp=nr;adminLoaded=true;render()}
+async function loadPoll(id){if(!sb)return;
+const{data,error}=await sb.rpc('get_poll',{p_id:id});
+if(error){note('Impossible de charger le sondage. Réessayez dans un instant.');return}
+if(data&&data[0])polls[id]=fromRow(data[0]);else delete polls[id];
+const rs=await sb.rpc('get_responses',{p_id:id});const o={};for(const x of rs.data||[])o[x.id]=fromResp(x);allResp[id]=o;
+pollLoaded[id]=true;if(pid===id)render()}
+const answersOf=id=>allResp[id]||{};
+function statsOf(c,id){const a=answersOf(id),ids=Object.keys(a),r={};for(const d of datesOf(c))for(const m of slotsOf(c)){const k=key(d,m),y=[],n=[],x=[];for(const u of ids){const v=a[u].slots[k];(v==='oui'?y:v==='non'?n:x).push(u)}r[k]={d,m,y,n,x}}
+const ranked=Object.values(r).filter(s=>s.y.length).sort((p,q)=>q.y.length-p.y.length||p.n.length-q.n.length||(p.d+hm(p.m)).localeCompare(q.d+hm(q.m)));return{r,total:ids.length,ranked,a}}
+
+/* identité mémorisée */
+try{const s=JSON.parse(localStorage.getItem('srs-dispo-id')||'{}');for(const k of['nom','prenom','enseigne'])if(s[k])mine[k]=s[k]}catch(e){}
+for(const k of['nom','prenom','enseigne']){const el=$('#f-'+k);el.value=mine[k];el.addEventListener('input',()=>{mine[k]=el.value;el.classList.remove('err');dirty=true;status();try{localStorage.setItem('srs-dispo-id',JSON.stringify({nom:mine.nom,prenom:mine.prenom,enseigne:mine.enseigne}))}catch(e){}})}
+
+/* ---------- routage ---------- */
+function route(){const h=location.hash.slice(1);
+if(h.startsWith('s-')){const n=h.slice(2);if(n!==pid){pid=n;tab=nextTab||'saisie';nextTab=null;sel=null;draft=null;dirty=false;loadedFor=null;mine.slots={}}view='poll';render();loadPoll(pid);return}
+pid=null;view=isAdmin?'admin':h==='admin'?'login':'home';render();if(view==='admin')loadAdmin()}
+window.addEventListener('hashchange',route);
+const go=h=>{location.hash=h};
+
+function render(){cfg=pid?polls[pid]||null:null;for(const v of['admin','home','login','poll'])$('#v-'+v).hidden=view!==v;renderHead();
+if(view==='admin')renderAdmin();else if(view==='home')renderHome();else if(view==='login')renderLogin();else renderPoll()}
+
+function renderHead(){let t=DEF_TITLE,d,meta='';
+if(view==='admin')d='Espace administrateur : retrouvez tous les sondages lancés, leurs réponses et leurs liens d\'invitation.';
+else if(view==='login')d='Espace administrateur : connectez-vous avec votre adresse e-mail.';
+else if(view==='poll'&&cfg){t=cfg.title||DEF_TITLE;d=cfg.description||"Indiquez vos disponibilités sur les créneaux proposés. L'organisateur choisira ensuite le créneau qui convient au plus grand nombre.";const ds=dates(),n=Object.keys(answersOf(pid)).length;meta=ds.length?`Créneaux de ${dur()===30?'30 min':'1 h'} · ${ds.length} date${ds.length>1?'s':''} · ${n} réponse${n>1?'s':''}${isOpen(cfg)?'':' · sondage clos'}`:''}
+else d="Indiquez vos disponibilités sur les créneaux proposés. L'organisateur choisira ensuite le créneau qui convient au plus grand nombre.";
+$('#ttl').textContent=t;document.title=view==='poll'&&cfg&&cfg.title?cfg.title:DEF_TITLE;$('#desc').textContent=d;$('#meta').textContent=meta}
+
+/* ---------- connexion administrateur ---------- */
+function renderLogin(){if(!authReady&&configured&&sb){$('#v-login').innerHTML='<div class="card empty">Vérification de la connexion…</div>';return}$('#v-login').innerHTML=`<div class="card" style="max-width:560px"><h2 style="font-size:20px">Connexion administrateur :</h2>
+<p class="hint" style="margin-top:6px">Vous recevrez un lien de connexion par e-mail. Ouvrez-le dans ce même navigateur.</p>
+<form id="login-f" class="linkbox" style="margin-top:12px"><input type="email" id="login-e" required placeholder="prenom.nom@exemple.fr" autocomplete="email" style="min-height:44px;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card);font-size:16px;flex:1"><button class="btn">Recevoir le lien</button></form>
+<p class="hint" id="login-m" style="margin:10px 0 0">${esc(loginMsg)}</p>
+${adminEmail&&!isAdmin?`<p class="hint" style="margin-top:10px">Connecté en tant que ${esc(adminEmail)}, mais ce compte n'est pas administrateur. <button class="btn ghost" id="logout2">Se déconnecter</button></p>`:''}</div>`}
+$('#v-login').addEventListener('submit',async e=>{e.preventDefault();if(!sb)return;const em=$('#login-e').value.trim();if(!em)return;$('#login-m').textContent='Envoi…';
+const{error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname+'#admin'}});
+loginMsg=error?"Envoi impossible. Vérifiez l'adresse : elle doit être déclarée comme administrateur dans Supabase.":`Lien envoyé à ${em}. Ouvrez-le depuis ce navigateur (pensez à vérifier les indésirables).`;$('#login-m').textContent=loginMsg});
+document.addEventListener('click',async e=>{if(e.target.id==='logout'||e.target.id==='logout2'){await sb.auth.signOut();isAdmin=false;adminEmail='';go('')}});
+
+/* ---------- espace administrateur ---------- */
+function newDraft(){return{title:'',description:'',duration:60,start:'09:00',end:'18:00',dates:[],status:'ouvert'}}
+function renderAdmin(){const box=$('#v-admin');if(!isAdmin){box.innerHTML='';return}
+if(adminForm){box.innerHTML=`<div class="crumb"><button data-a="back">← Tous les sondages</button></div><div id="form-new"></div>`;renderForm($('#form-new'),adminForm,true);return}
+const ids=Object.keys(polls).sort((a,b)=>String(polls[b].createdAt||'').localeCompare(String(polls[a].createdAt||'')));
+let open=0,resp=0;for(const id of ids){if(isOpen(polls[id]))open++;resp+=Object.keys(answersOf(id)).length}
+const rows=ids.map(id=>{const c=polls[id],ds=datesOf(c),st=statsOf(c,id),b=st.ranked[0];
+const period=ds.length?(ds.length>1?`${esc(fmt(ds[0]))} → ${esc(fmt(ds[ds.length-1]))}`:esc(fmt(ds[0]))):'—';
+const stat=c.chosen?'<span class="pill ok">Créneau retenu</span>':isOpen(c)?'<span class="pill on">Ouvert</span>':'<span class="pill off">Clos</span>';
+const best=c.chosen?esc(keyLabel(c,c.chosen)):b?`${esc(fmt(b.d))} ${labelOf(c,b.m)}<small>${b.y.length}/${st.total} disponibles</small>`:'<small>—</small>';
+return `<tr><td><span class="t">${esc(c.title||'Sans titre')}</span><small>Créé le ${esc(stamp(c.createdAt))}</small></td><td>${period}<small>${ds.length} date${ds.length>1?'s':''} · ${durOf(c)===30?'30 min':'1 h'}</small></td><td class="n">${st.total}</td><td>${best}</td><td>${stat}</td>
+<td><div class="acts"><button data-a="open" data-id="${esc(id)}">Ouvrir</button><button data-a="link" data-id="${esc(id)}">Copier le lien</button><button data-a="toggle" data-id="${esc(id)}">${isOpen(c)?'Clore':'Rouvrir'}</button><button class="dz" data-a="del" data-id="${esc(id)}">${pendingPollDel===id?'Confirmer ?':'Supprimer'}</button></div></td></tr>`}).join('');
+box.innerHTML=`<div class="adm-head"><h2>Tous les sondages :</h2><div class="acts" style="align-items:center"><span class="hint" style="margin:0">${esc(adminEmail)}</span><button id="logout">Se déconnecter</button><button class="btn" data-a="new">+ Nouveau sondage</button></div></div>
+<div class="kpis"><div class="kpi"><b>${ids.length}</b><span>sondage${ids.length>1?'s':''} lancé${ids.length>1?'s':''}</span></div><div class="kpi"><b>${open}</b><span>ouvert${open>1?'s':''} aux réponses</span></div><div class="kpi"><b>${resp}</b><span>réponse${resp>1?'s':''} reçue${resp>1?'s':''} au total</span></div></div>
+<div class="card">${adminLoaded?(ids.length?`<table class="lst stack"><thead><tr><th>Sondage</th><th>Dates</th><th style="text-align:right">Réponses</th><th>Meilleur créneau</th><th>Statut</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">Aucun sondage pour l\'instant. Cliquez sur « + Nouveau sondage » pour commencer.</div>'):'<div class="empty">Chargement des sondages…</div>'}<p class="hint" id="adm-msg" style="margin:10px 0 0"></p></div>
+<p class="hint" style="margin-top:12px">Cet espace est protégé par votre connexion. Les participants n'accèdent qu'au sondage dont ils ont reçu le lien.</p>`}
+$('#v-admin').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+if(a==='new'){adminForm=newDraft();renderAdmin();return}
+if(a==='back'){adminForm=null;renderAdmin();return}
+if(a==='open'){go('s-'+id);return}
+if(a==='link'){try{await navigator.clipboard.writeText(linkOf(id));$('#adm-msg').textContent='Lien copié : '+linkOf(id)}catch(err){$('#adm-msg').textContent='Copiez ce lien : '+linkOf(id)}return}
+if(a==='toggle'){const{error}=await sb.from('polls').update({status:isOpen(polls[id])?'clos':'ouvert',updated_at:new Date().toISOString()}).eq('id',id);if(error)$('#adm-msg').textContent='Modification impossible pour le moment.';loadAdmin();return}
+if(a==='del'){if(pendingPollDel!==id){pendingPollDel=id;renderAdmin();return}pendingPollDel=null;const{error}=await sb.from('polls').delete().eq('id',id);if(error)$('#adm-msg').textContent='Suppression impossible pour le moment.';loadAdmin()}});
+
+/* ---------- accueil participant (sans lien) ---------- */
+function renderHome(){const box=$('#v-home');
+box.innerHTML=`<div class="card"><h2 style="font-size:20px">Bienvenue :</h2><p style="margin:8px 0 0">Pour indiquer vos disponibilités, ouvrez le <b>lien d'invitation</b> que l'organisateur vous a envoyé.</p></div>`}
+
+/* ---------- vue d'un sondage ---------- */
+function tabsDef(){const t=[['saisie','Mes disponibilités'],['cal','Calendrier commun'],['part','Participants']];if(isAdmin)t.push(['param','Paramètres et lien']);return t}
+function renderPoll(){$('#crumb').innerHTML=isAdmin?'<button id="to-admin">← Tous les sondages</button>':'';
+if(!pollLoaded[pid]){$('#tabs').innerHTML='';for(const k of['saisie','cal','part','param'])$('#p-'+k).hidden=k!=='saisie';$('#grid-saisie').innerHTML='<div class="empty">Chargement du sondage…</div>';$('#chosen').innerHTML='';status();return}
+if(!cfg){$('#tabs').innerHTML='';$('#chosen').innerHTML='<div class="card empty">Ce sondage n\'existe pas ou a été supprimé. Vérifiez le lien reçu.</div>';for(const k of['saisie','cal','part','param'])$('#p-'+k).hidden=true;return}
+if(!isAdmin&&tab==='param')tab='saisie';
+$('#chosen').innerHTML=cfg.chosen?`<div class="banner"><b>Créneau retenu :</b> ${esc(keyLabel(cfg,cfg.chosen))}</div>`:isOpen(cfg)?'':'<div class="banner closed">Ce sondage est clos : les réponses ne peuvent plus être modifiées.</div>';
+$('#tabs').innerHTML=tabsDef().map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${tab===k}">${l}</button>`).join('');
+for(const k of['saisie','cal','part','param'])$('#p-'+k).hidden=tab!==k;
+if(loadedFor!==pid&&!dirty){const ref=myRefs[pid],r=ref&&answersOf(pid)[ref.id];if(r){for(const k of['nom','prenom','enseigne'])if(r[k]){mine[k]=r[k];$('#f-'+k).value=r[k]}mine.slots={...r.slots}}loadedFor=pid}
+if(tab==='saisie')renderSaisie();if(tab==='cal')renderCal();if(tab==='part')renderPart();if(tab==='param'&&!$('#p-param').contains(document.activeElement))renderParam()}
+$('#v-poll').addEventListener('click',e=>{if(e.target.id==='to-admin'){go('admin');return}const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;renderPoll()});
+
+function noDates(){return `<div class="empty">${isAdmin?"Aucune date n'est encore proposée. Ouvrez l'onglet <b>Paramètres et lien</b> pour choisir les dates.":"L'organisateur n'a pas encore défini les dates. Revenez un peu plus tard."}</div>`}
+
+function renderSaisie(){const ds=dates(),sl=slots(),box=$('#grid-saisie'),open=isOpen(cfg);
+if(!ds.length||!sl.length){box.innerHTML=noDates();status();return}
+const dis=open?'':' disabled';
+box.innerHTML=`<div class="scroll"><table class="cal"><thead><tr><th>Horaire</th>${ds.map(d=>`<th><span class="day">${esc(fmt(d))}</span>${open?`<span class="all"><button data-all="${d}" data-v="oui" title="Disponible toute la journée">✓ tout</button><button data-all="${d}" data-v="non" title="Indisponible toute la journée">✗ tout</button></span>`:''}</th>`).join('')}</tr></thead><tbody>${sl.map(m=>`<tr><th>${label(m)}</th>${ds.map(d=>{const k=key(d,m),v=mine.slots[k];return `<td><span class="pick"><button class="y" data-k="${k}" data-v="oui" aria-pressed="${v==='oui'}" aria-label="Disponible ${esc(fmt(d))} ${label(m)}"${dis}>✓</button><button class="n" data-k="${k}" data-v="non" aria-pressed="${v==='non'}" aria-label="Indisponible ${esc(fmt(d))} ${label(m)}"${dis}>✗</button></span></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+$('#save').disabled=!open;status()}
+$('#grid-saisie').addEventListener('click',e=>{if(!isOpen(cfg))return;const b=e.target.closest('button');if(!b)return;
+if(b.dataset.all){for(const m of slots())mine.slots[key(b.dataset.all,m)]=b.dataset.v}
+else if(b.dataset.k){const k=b.dataset.k;if(mine.slots[k]===b.dataset.v)delete mine.slots[k];else mine.slots[k]=b.dataset.v}
+else return;dirty=true;renderSaisie()});
+
+function validKeys(){const s=new Set();for(const d of dates())for(const m of slots())s.add(key(d,m));return s}
+function status(msg,cls){const vk=validKeys();let y=0,n=0;for(const[k,v]of Object.entries(mine.slots))if(vk.has(k)){v==='oui'?y++:n++}
+$('#count').textContent=vk.size?`${y} disponible${y>1?'s':''} · ${n} indisponible${n>1?'s':''} · ${vk.size-y-n} sans réponse`:'';
+const st=$('#st');if(msg!==undefined){st.textContent=msg;st.className='st '+(cls||'');return}
+if(!pollLoaded[pid]){st.textContent='Chargement…';st.className='st';return}
+if(cfg&&!isOpen(cfg)){st.textContent='Sondage clos';st.className='st';return}
+const ref=myRefs[pid],r=ref&&answersOf(pid)[ref.id];
+if(dirty){st.textContent='Modifications non enregistrées';st.className='st ko'}else if(r){st.textContent='Enregistré'+(r.updatedAt?' le '+stamp(r.updatedAt):'');st.className='st ok'}else{st.textContent='Pas encore enregistré';st.className='st'}}
+
+$('#save').addEventListener('click',async()=>{if(!cfg||!isOpen(cfg)||!sb)return;let ok=true;for(const k of['nom','prenom','enseigne']){const el=$('#f-'+k);mine[k]=el.value.trim();if(!mine[k]){el.classList.add('err');ok=false}}
+if(!ok){$('#f-nom').scrollIntoView({behavior:'smooth',block:'center'});status('Merci de renseigner nom, prénom et enseigne.','ko');return}
+const vk=validKeys(),clean={};for(const[k,v]of Object.entries(mine.slots))if(vk.has(k)&&(v==='oui'||v==='non'))clean[k]=v;
+if(!Object.keys(clean).length){status('Cochez au moins un créneau.','ko');return}
+const b=$('#save');b.disabled=true;status('Enregistrement…');const ref=myRefs[pid]||{};
+const{data,error}=await sb.rpc('save_response',{p_poll:pid,p_id:ref.id||null,p_token:ref.token||null,p_nom:mine.nom,p_prenom:mine.prenom,p_enseigne:mine.enseigne,p_slots:clean});
+b.disabled=false;
+if(error||!data||!data[0]){status(error&&/clos/i.test(error.message)?'Ce sondage vient d\'être clos.':'Enregistrement impossible pour le moment, réessayez.','ko');return}
+myRefs[pid]={id:data[0].out_id,token:data[0].out_token};saveRefs();dirty=false;await loadPoll(pid);status()});
+
+/* calendrier commun */
+const whoIn=(a,u)=>{const p=a[u]||{};return `${esc(p.prenom)} ${esc(String(p.nom||'').toUpperCase())}`};
+function renderCal(){const box=$('#p-cal'),ds=dates(),sl=slots();if(!ds.length||!sl.length){box.innerHTML=`<div class="card">${noDates()}</div>`;return}
+const{r,total,ranked}=statsOf(cfg,pid);const topN=ranked[0]?ranked[0].y.length:0,topKeys=new Set(ranked.slice(0,3).filter(c=>c.y.length===topN).map(c=>key(c.d,c.m)));
+const best=total?(ranked.length?ranked.slice(0,3).map((c,i)=>`<div class="b"><div class="r">${i?'Alternative '+i:'Meilleur créneau'}</div><div class="w">${esc(fmt(c.d,LONG))} · ${label(c.m)}</div><div class="s"><b>${c.y.length}/${total}</b> disponibles${c.n.length?` · ${c.n.length} indisponible${c.n.length>1?'s':''}`:''}</div></div>`).join(''):'<div class="b"><div class="w">Aucun créneau commun pour l\'instant</div></div>'):'<div class="b"><div class="w">Aucune réponse pour l\'instant</div><div class="s">Partagez le lien aux participants.</div></div>';
+if(!sel||!r[sel])sel=ranked[0]?key(ranked[0].d,ranked[0].m):null;
+box.innerHTML=`<div class="best">${best}</div><div class="calwrap"><div class="card"><div class="scroll"><table class="cal"><thead><tr><th>Horaire</th>${ds.map(d=>`<th><span class="day">${esc(fmt(d))}</span></th>`).join('')}</tr></thead><tbody>${sl.map(m=>`<tr><th>${label(m)}</th>${ds.map(d=>{const k=key(d,m),c=r[k],p=total?c.y.length/total:0;return `<td><button class="cell${topKeys.has(k)?' top':''}" data-c="${k}" aria-pressed="${sel===k}" style="background:color-mix(in srgb,var(--vert) ${Math.round(p*85)}%,var(--soft))" aria-label="${esc(fmt(d))} ${label(m)} : ${c.y.length} disponibles sur ${total}">${cfg.chosen===k?'★ ':''}${c.y.length}/${total}${c.n.length?`<span class="x">✗${c.n.length}</span>`:''}</button></td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+<div class="legend"><span><i></i>Plus c'est vert, plus il y a de disponibles</span><span><b style="color:var(--rouge)">✗</b> nombre d'indisponibles</span><span>Pointillés : meilleur(s) créneau(x)</span>${cfg.chosen?'<span>★ créneau retenu</span>':''}</div></div>
+<aside class="card detail" id="detail"></aside></div>`;renderDetail()}
+function renderDetail(){const el=$('#detail');if(!el)return;const{r,a}=statsOf(cfg,pid);if(!sel||!r[sel]){el.innerHTML='<p class="hint">Cliquez sur un créneau pour voir qui est disponible.</p>';return}const c=r[sel];
+const list=(ids,col,empty)=>ids.length?`<ul>${ids.map(u=>`<li><span class="dot" style="background:${col}"></span><span>${whoIn(a,u)} <small>${esc(a[u].enseigne)}</small></span></li>`).join('')}</ul>`:`<p class="hint">${empty}</p>`;
+el.innerHTML=`<h3>${esc(fmt(c.d,LONG))}</h3><p class="hint" style="margin-top:2px">${label(c.m)}</p><b>Disponibles (${c.y.length})</b>${list(c.y,'var(--vert)','Personne')}<b>Indisponibles (${c.n.length})</b>${list(c.n,'var(--rouge)','Personne')}
+${isAdmin?(cfg.chosen===sel?'<button class="btn ghost" id="unchoose" style="width:100%">Annuler le créneau retenu</button>':'<button class="btn" id="choose" style="width:100%">Retenir ce créneau</button>'):''}`}
+$('#p-cal').addEventListener('click',async e=>{if(e.target.id==='choose'||e.target.id==='unchoose'){await sb.from('polls').update({chosen:e.target.id==='choose'?sel:null,updated_at:new Date().toISOString()}).eq('id',pid);loadPoll(pid);return}
+const b=e.target.closest('[data-c]');if(!b)return;sel=b.dataset.c;for(const x of document.querySelectorAll('.cell'))x.setAttribute('aria-pressed',x.dataset.c===sel);renderDetail()});
+
+/* participants */
+function renderPart(){const box=$('#p-part'),a=answersOf(pid),ids=Object.keys(a).sort((p,q)=>String(a[p].enseigne).localeCompare(a[q].enseigne)||String(a[p].nom).localeCompare(a[q].nom)),vk=validKeys();
+if(!ids.length){box.innerHTML='<div class="card empty">Aucune réponse pour l\'instant.</div>';return}
+box.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="font-size:20px">${ids.length} participant${ids.length>1?'s':''} :</h2><button class="btn ghost" id="copy">Copier le récapitulatif</button></div>
+<table class="lst stack"><thead><tr><th>Nom</th><th>Prénom</th><th>Enseigne</th><th style="text-align:right">Disponibles</th><th style="text-align:right">Indisponibles</th><th>Mis à jour</th>${isAdmin?'<th></th>':''}</tr></thead><tbody>${ids.map(u=>{const p=a[u];let y=0,n=0;for(const[k,v]of Object.entries(p.slots||{}))if(vk.has(k))v==='oui'?y++:n++;
+return `<tr><td><b>${esc(String(p.nom||'').toUpperCase())}</b></td><td>${esc(p.prenom)}</td><td>${esc(p.enseigne)}</td><td class="n">${y}</td><td class="n">${n}</td><td>${esc(stamp(p.updatedAt))}</td>${isAdmin?`<td><button class="del" data-del="${esc(u)}">${pendingDel===u?'Confirmer ?':'Retirer'}</button></td>`:''}</tr>`}).join('')}</tbody></table><p class="hint" id="copied" style="margin-top:10px"></p></div>`}
+$('#p-part').addEventListener('click',async e=>{const d=e.target.closest('[data-del]');if(d){const u=d.dataset.del;if(pendingDel!==u){pendingDel=u;renderPart();return}pendingDel=null;await sb.from('responses').delete().eq('id',u);loadPoll(pid);return}
+if(e.target.id==='copy'){const{r,total,a}=statsOf(cfg,pid);const lines=[(cfg.title||'Réunion')+' — '+total+' réponse(s)','','Participants :',...Object.keys(a).map(u=>`- ${a[u].prenom} ${String(a[u].nom).toUpperCase()} (${a[u].enseigne})`),'','Créneaux (disponibles / total) :',...Object.values(r).sort((p,q)=>q.y.length-p.y.length).filter(c=>c.y.length).map(c=>`- ${fmt(c.d,LONG)} ${label(c.m)} : ${c.y.length}/${total}`)];
+try{await navigator.clipboard.writeText(lines.join('\n'));$('#copied').textContent='Récapitulatif copié dans le presse-papiers.'}catch(err){$('#copied').textContent='Copie refusée par le navigateur.'}}});
+
+/* paramètres (création et modification) */
+function renderParam(){if(!isAdmin||!cfg){$('#p-param').innerHTML='';return}
+if(!draft||draft._id!==pid)draft={_id:pid,title:cfg.title||'',description:cfg.description||'',duration:dur(),start:cfg.start||'09:00',end:cfg.end||'18:00',dates:dates(),status:cfg.status||'ouvert'};
+$('#p-param').innerHTML=`<div class="card"><h2 style="font-size:20px">Lien d'invitation :</h2><p class="hint" style="margin-top:4px">Envoyez ce lien aux participants : ils répondent sans compte.</p>
+<div class="linkbox"><input type="text" readonly value="${esc(linkOf(pid))}" id="lnk"><button class="btn" id="cplnk">Copier</button></div><p class="hint" id="lnkmsg" style="margin:8px 0 0"></p></div><div id="form-edit"></div>`;
+renderForm($('#form-edit'),draft,false)}
+$('#p-param').addEventListener('click',async e=>{if(e.target.id==='cplnk'){try{await navigator.clipboard.writeText(linkOf(pid));$('#lnkmsg').textContent='Lien copié.'}catch(err){$('#lnk').select();$('#lnkmsg').textContent='Sélectionnez le lien et copiez-le.'}}});
+
+function renderForm(el,f,isNew){const hours=[];for(let t=6*60;t<=22*60;t+=30)hours.push(hm(t));const opt=v=>hours.map(h=>`<option${h===v?' selected':''}>${h}</option>`).join('');
+const c=isNew?null:polls[f._id],hasResp=!isNew&&Object.keys(answersOf(f._id)).length>0,changed=c&&(f.duration!==durOf(c)||f.start!==c.start||f.end!==c.end);
+el.innerHTML=`<div class="card"><h2 style="font-size:20px">${isNew?'Nouveau sondage :':'Paramètres du sondage :'}</h2>
+<div style="display:grid;gap:14px;margin-top:14px">
+<label class="f">Titre<input type="text" data-f="title" maxlength="120" value="${esc(f.title)}" placeholder="Ex. Réunion de synergie transport"></label>
+<label class="f">Message aux participants<textarea data-f="description" rows="2" maxlength="400">${esc(f.description)}</textarea></label>
+<div class="row"><div style="display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--ink)">Durée des créneaux<div class="seg"><label><input type="radio" name="dur" value="30"${f.duration===30?' checked':''}>30 min</label><label><input type="radio" name="dur" value="60"${f.duration===60?' checked':''}>1 h</label></div></div>
+<label class="f">Début de journée<select data-f="start">${opt(f.start)}</select></label><label class="f">Fin de journée<select data-f="end">${opt(f.end)}</select></label></div>
+<div><div class="row"><label class="f">Ajouter une date<input type="date" class="nd"></label><button class="btn ghost" data-x="add">Ajouter</button><button class="btn ghost" data-x="week">+ 5 jours ouvrés à partir de cette date</button></div>
+<div class="chips">${f.dates.length?f.dates.map(d=>`<span class="chip">${esc(fmt(d,LONG))}<button data-rm="${d}" aria-label="Retirer">×</button></span>`).join(''):'<span class="hint">Aucune date choisie.</span>'}</div></div>
+${hasResp&&changed?'<div class="warn">Attention : changer la durée ou les horaires modifie les créneaux. Les réponses déjà données sur des créneaux qui n\'existent plus ne seront plus comptées.</div>':''}
+<div class="row"><button class="btn" data-x="save">${isNew?'Créer le sondage':'Enregistrer les paramètres'}</button><span class="hint fst" style="margin:0"></span></div></div></div>`;
+el.oninput=e=>{const k=e.target.dataset.f;if(k==='title'||k==='description')f[k]=e.target.value};
+el.onchange=e=>{const t=e.target;if(t.name==='dur'){f.duration=+t.value;renderForm(el,f,isNew)}if(t.dataset.f==='start'||t.dataset.f==='end'){f[t.dataset.f]=t.value;renderForm(el,f,isNew)}};
+el.onclick=async e=>{const t=e.target;if(t.dataset.rm){f.dates=f.dates.filter(d=>d!==t.dataset.rm);renderForm(el,f,isNew);return}
+const v=el.querySelector('.nd').value,x=t.dataset.x;
+if(x==='add'&&v){if(!f.dates.includes(v))f.dates=[...f.dates,v].sort();renderForm(el,f,isNew);return}
+if(x==='week'&&v){const[y,m,d]=v.split('-').map(Number);const dt=new Date(y,m-1,d);let n=0;while(n<5){const w=dt.getDay();if(w&&w<6){const s=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');if(!f.dates.includes(s))f.dates.push(s);n++}dt.setDate(dt.getDate()+1)}f.dates.sort();renderForm(el,f,isNew);return}
+if(x==='save'){const st=el.querySelector('.fst');if(!f.title.trim()){st.textContent='Donnez un titre au sondage.';return}if(!f.dates.length){st.textContent='Ajoutez au moins une date.';return}if(toMin(f.end)-toMin(f.start)<f.duration){st.textContent='La fin de journée doit laisser au moins un créneau.';return}
+t.disabled=true;st.textContent='Enregistrement…';const now=new Date().toISOString(),body={title:f.title.trim(),description:f.description.trim(),duration:f.duration,start_time:f.start,end_time:f.end,dates:f.dates,updated_at:now};
+if(isNew){const id=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');const{error}=await sb.from('polls').insert({id,...body,status:'ouvert'});
+if(error){st.textContent='Création impossible : '+error.message;t.disabled=false;return}adminForm=null;nextTab='param';go('s-'+id)}
+else{const{error}=await sb.from('polls').update(body).eq('id',f._id);st.textContent=error?'Enregistrement impossible pour le moment.':'Paramètres enregistrés.';t.disabled=false;loadPoll(f._id)}}}}
+
+/* actualisation automatique toutes les 30 s */
+setInterval(()=>{if(document.hidden)return;if(view==='poll'&&pid&&!dirty&&!$('#p-param').contains(document.activeElement))loadPoll(pid);else if(view==='admin'&&!adminForm)loadAdmin()},30000);
+
+/* démarrage */
+if(!configured){note("Configuration à terminer : renseignez l'adresse et la clé Supabase en haut du script de ce fichier (voir le guide d'installation).");route()}
+else if(!sb){note("La connexion à la base de données n'a pas pu se charger. Vérifiez votre connexion internet puis rechargez la page.");route()}
+else{route();
+sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{adminEmail=session&&session.user?session.user.email||'':'';
+if(session){const{data}=await sb.rpc('is_admin');isAdmin=!!data}else isAdmin=false;authReady=true;
+if(location.search.includes('code='))history.replaceState(null,'',location.pathname+location.hash);route()},0)})}
+}
+</script>
+</body>
+</html>
