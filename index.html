@@ -222,7 +222,8 @@ const fmt=(s,o)=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)
 const LONG={weekday:'long',day:'numeric',month:'long'};
 const durOf=c=>c&&c.duration===30?30:60;
 const dur=()=>durOf(cfg);
-function slotsOf(c){if(!c)return[];const o=[],d=durOf(c),e=toMin(c.end);for(let t=toMin(c.start);t+d<=e;t+=d)o.push(t);return o}
+const PAUSE=[12*60,14*60];/* pause déjeuner exclue : 12h00 – 14h00 */
+function slotsOf(c){if(!c)return[];const o=[],d=durOf(c),e=toMin(c.end);for(let t=toMin(c.start);t+d<=e;){if(t<PAUSE[1]&&t+d>PAUSE[0]){t=PAUSE[1];continue}o.push(t);t+=d}return o}
 const slots=()=>slotsOf(cfg);
 const datesOf=c=>c&&Array.isArray(c.dates)?[...c.dates].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort():[];
 const dates=()=>datesOf(cfg);
@@ -409,6 +410,7 @@ el.innerHTML=`<div class="card"><h2 style="font-size:20px">${isNew?'Nouveau sond
 <label class="f">Message aux participants<textarea data-f="description" rows="2" maxlength="400">${esc(f.description)}</textarea></label>
 <div class="row"><div style="display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--ink)">Durée des créneaux<div class="seg"><label><input type="radio" name="dur" value="30"${f.duration===30?' checked':''}>30 min</label><label><input type="radio" name="dur" value="60"${f.duration===60?' checked':''}>1 h</label></div></div>
 <label class="f">Début de journée<select data-f="start">${opt(f.start)}</select></label><label class="f">Fin de journée<select data-f="end">${opt(f.end)}</select></label></div>
+<p class="hint" style="margin:-4px 0 0">La pause déjeuner (12h00 – 14h00) est exclue automatiquement des créneaux.</p>
 <div><div class="row"><label class="f">Ajouter une date<input type="date" class="nd"></label><button class="btn ghost" data-x="add">Ajouter</button><button class="btn ghost" data-x="week">+ 5 jours ouvrés à partir de cette date</button></div>
 <div class="chips">${f.dates.length?f.dates.map(d=>`<span class="chip">${esc(fmt(d,LONG))}<button data-rm="${d}" aria-label="Retirer">×</button></span>`).join(''):'<span class="hint">Aucune date choisie.</span>'}</div></div>
 ${hasResp&&changed?'<div class="warn">Attention : changer la durée ou les horaires modifie les créneaux. Les réponses déjà données sur des créneaux qui n\'existent plus ne seront plus comptées.</div>':''}
@@ -419,7 +421,7 @@ el.onclick=async e=>{const t=e.target;if(t.dataset.rm){f.dates=f.dates.filter(d=
 const v=el.querySelector('.nd').value,x=t.dataset.x;
 if(x==='add'&&v){if(!f.dates.includes(v))f.dates=[...f.dates,v].sort();renderForm(el,f,isNew);return}
 if(x==='week'&&v){const[y,m,d]=v.split('-').map(Number);const dt=new Date(y,m-1,d);let n=0;while(n<5){const w=dt.getDay();if(w&&w<6){const s=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');if(!f.dates.includes(s))f.dates.push(s);n++}dt.setDate(dt.getDate()+1)}f.dates.sort();renderForm(el,f,isNew);return}
-if(x==='save'){const st=el.querySelector('.fst');if(!f.title.trim()){st.textContent='Donnez un titre au sondage.';return}if(!f.dates.length){st.textContent='Ajoutez au moins une date.';return}if(toMin(f.end)-toMin(f.start)<f.duration){st.textContent='La fin de journée doit laisser au moins un créneau.';return}
+if(x==='save'){const st=el.querySelector('.fst');if(!f.title.trim()){st.textContent='Donnez un titre au sondage.';return}if(!f.dates.length){st.textContent='Ajoutez au moins une date.';return}if(!slotsOf({duration:f.duration,start:f.start,end:f.end}).length){st.textContent='Ces horaires ne laissent aucun créneau (la pause 12h00 – 14h00 est exclue).';return}
 t.disabled=true;st.textContent='Enregistrement…';const now=new Date().toISOString(),body={title:f.title.trim(),description:f.description.trim(),duration:f.duration,start_time:f.start,end_time:f.end,dates:f.dates,updated_at:now};
 if(isNew){const id=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');const{error}=await sb.from('polls').insert({id,...body,status:'ouvert'});
 if(error){st.textContent='Création impossible : '+error.message;t.disabled=false;return}adminForm=null;nextTab='param';go('s-'+id)}
